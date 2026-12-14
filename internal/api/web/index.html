@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kawal: RMiT compliance</title>
+<style>
+  :root { --bg:#f7f8fa; --card:#fff; --ink:#1d2330; --muted:#667085; --line:#e4e7ec;
+          --pass:#12805c; --warn:#b54708; --fail:#c01048; --na:#667085; --accent:#1f4ed8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 24px; background:#101828; color:#fff; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.02em; }
+  header .sub { color:#98a2b3; font-size:13px; }
+  header .right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  input, select, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; }
+  button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+  button.ghost { background:transparent; color:inherit; border-color:#475467; }
+  main { padding:20px 24px; max-width:1400px; margin:0 auto; }
+  nav { display:flex; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--line); }
+  nav a { padding:8px 14px; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; cursor:pointer; }
+  nav a.on { color:var(--ink); border-color:var(--accent); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .card .v { font-size:28px; font-weight:650; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .card .s { color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f2f4f7; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#f9fafb; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .pass { background:#ecfdf3; color:var(--pass); } .warn { background:#fffaeb; color:var(--warn); }
+  .fail { background:#fff1f3; color:var(--fail); } .not_assessable, .error, .resolved { background:#f2f4f7; color:var(--na); }
+  .open { background:#fff1f3; color:var(--fail); } .risk_accepted { background:#eff8ff; color:#175cd3; }
+  .sev-critical { color:var(--fail); font-weight:700; } .sev-high { color:var(--warn); font-weight:600; }
+  .card .mono { word-break:break-all; }
+  .muted { color:var(--muted); } .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+  .detail td { background:#fcfcfd; } .detail table { border:none; }
+  .filters { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  pre { white-space:pre-wrap; background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  #err { color:var(--fail); margin:8px 0; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>KAWAL</h1><div class="sub">RMiT compliance for Dynatrace Managed</div></div>
+  <div class="right">
+    <input id="tok" type="password" placeholder="API token" size="28" aria-label="API token">
+    <button id="save" class="ghost">Use token</button>
+    <button id="run">Run now</button>
+  </div>
+</header>
+<main>
+  <div id="err"></div>
+  <nav>
+    <a data-tab="overview" class="on">Overview</a><a data-tab="controls">Controls</a><a data-tab="findings">Findings</a>
+    <a data-tab="systems">Systems</a><a data-tab="incidents">Incidents</a><a data-tab="runs">Runs &amp; evidence</a>
+  </nav>
+  <section id="overview"></section>
+  <section id="controls" class="hidden"></section>
+  <section id="findings" class="hidden">
+    <div class="filters">
+      <select id="f-status"><option value="open">Open</option><option value="">All statuses</option><option value="risk_accepted">Risk accepted</option><option value="resolved">Resolved</option></select>
+      <select id="f-sev"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
+      <input id="f-entity" placeholder="Dynatrace entity ID" size="30">
+    </div>
+    <div id="findings-body"></div>
+  </section>
+  <section id="systems" class="hidden"></section>
+  <section id="incidents" class="hidden"></section>
+  <section id="runs" class="hidden"></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const badge = s => `<span class="badge ${esc(s)}">${esc(String(s).replace('_',' '))}</span>`;
+const when = t => t ? new Date(t).toLocaleString() : '';
+let token = sessionStorage.getItem('kawal-token') || '';
+$('#tok').value = token;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', ...(opts.headers||{}) } });
+  if (!r.ok) { const t = await r.text(); throw new Error(`${r.status}: ${t}`); }
+  return (r.headers.get('content-type')||'').includes('json') ? r.json() : r.text();
+}
+function show(tab) {
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('hidden', s.id !== tab));
+  load(tab);
+}
+document.querySelectorAll('nav a').forEach(a => a.onclick = () => show(a.dataset.tab));
+$('#save').onclick = () => { token = $('#tok').value.trim(); sessionStorage.setItem('kawal-token', token); load(current()); };
+$('#run').onclick = async () => { try { $('#run').disabled = true; await api('/api/v1/runs?wait=true', { method: 'POST' }); load(current()); } catch (e) { err(e); } finally { $('#run').disabled = false; } };
+['#f-status','#f-sev','#f-entity'].forEach(s => $(s).onchange = () => load('findings'));
+const current = () => document.querySelector('nav a.on').dataset.tab;
+const err = e => { $('#err').textContent = e ? String(e.message || e) : ''; };
+
+async function load(tab) {
+  err();
+  if (!token) { err('Enter an API token (see examples/kawal.sim.yaml for the demo token).'); return; }
+  try { await views[tab](); } catch (e) { err(e); }
+}
+
+const views = {
+  async overview() {
+    const p = await api('/api/v1/posture/summary');
+    const sev = p.openFindingsBySeverity || {};
+    const score = v => v < 0 ? '—' : v.toFixed(1);
+    let h = `<div class="grid">
+      <div class="card"><div class="k">Posture score</div><div class="v">${score(p.score)}</div><div class="s">${p.controls} controls · pack ${esc(p.packVersion)}</div></div>
+      <div class="card"><div class="k">Open findings</div><div class="v">${Object.values(sev).reduce((a,b)=>a+b,0)}</div>
+        <div class="s"><span class="sev-critical">${sev.critical||0} critical</span> · <span class="sev-high">${sev.high||0} high</span> · ${sev.medium||0} medium · ${sev.low||0} low</div></div>
+      <div class="card"><div class="k">Open incidents</div><div class="v">${p.openIncidents}</div><div class="s">critical-system problems</div></div>
+      <div class="card"><div class="k">Last evaluated</div><div class="v" style="font-size:16px">${when(p.evaluatedAt) || 'never'}</div><div class="s mono">${esc(p.runId||'')}</div></div>
+    </div><div class="grid">`;
+    for (const d of Object.values(p.domains || {}).sort((a,b)=>a.domain.localeCompare(b.domain))) {
+      h += `<div class="card"><div class="k">${esc(d.domain.replace('_',' '))}</div><div class="v">${score(d.score)}</div>
+        <div class="s">${d.pass} pass · ${d.warn} warn · ${d.fail} fail${d.notAssessable ? ' · ' + d.notAssessable + ' n/a' : ''}</div></div>`;
+    }
+    $('#overview').innerHTML = h + '</div>';
+  },
+  async controls() {
+    const r = await api('/api/v1/controls');
+    let h = `<table><tr><th>Control</th><th>Domain</th><th>Severity</th><th>Status</th><th>Summary</th><th>RMiT ref.</th></tr>`;
+    for (const c of r.controls) {
+      h += `<tr class="click" data-id="${esc(c.id)}"><td><b class="mono">${esc(c.id)}</b><br>${esc(c.title)}</td><td>${esc(c.domainName)}</td>
+        <td class="sev-${esc(c.severity)}">${esc(c.severity)}</td><td>${c.status ? badge(c.status) : ''}</td><td>${esc(c.summary)}</td><td class="muted">${esc(c.rmitRef)}</td></tr>
+        <tr class="detail hidden" id="d-${esc(c.id)}"><td colspan="6"></td></tr>`;
+    }
+    $('#controls').innerHTML = h + '</table>';
+    document.querySelectorAll('#controls tr.click').forEach(tr => tr.onclick = async () => {
+      const d = document.getElementById('d-' + tr.dataset.id);
+      if (!d.classList.toggle('hidden')) {
+        const c = await api('/api/v1/controls/' + encodeURIComponent(tr.dataset.id));
+        const res = (c.latest && c.latest.results) || [];
+        d.firstElementChild.innerHTML = `<table><tr><th>Subject</th><th>System</th><th>Status</th><th>Detail</th></tr>` +
+          res.map(x => `<tr><td>${esc(x.subjectName)}<div class="mono muted">${esc(x.subject)}</div></td><td>${esc(x.system)}</td><td>${badge(x.status)}</td><td>${esc(x.detail)}</td></tr>`).join('') +
+          `</table><p class="muted">Evidence: <span class="mono">${esc(c.latest && c.latest.evidenceId)}</span> · ${(c.latest && c.latest.sourceEvidence || []).length} source records</p>`;
+      }
+    });
+  },
+  async findings() {
+    const q = new URLSearchParams({ status: $('#f-status').value, severity: $('#f-sev').value, dtEntityId: $('#f-entity').value.trim() });
+    for (const [k, v] of [...q]) if (!v) q.delete(k);
+    const r = await api('/api/v1/findings?' + q);
+    let h = `<table><tr><th>Finding</th><th>Control</th><th>Subject</th><th>Severity</th><th>Status</th><th>Detail</th><th>First seen</th></tr>`;
+    for (const f of r.findings) {
+      h += `<tr><td class="mono">${esc(f.id)}</td><td class="mono">${esc(f.controlId)}</td><td>${esc(f.subjectName)}<div class="muted">${esc(f.system)}</div></td>
+        <td class="sev-${esc(f.severity)}">${esc(f.severity)}</td><td>${badge(f.status)}</td><td>${esc(f.detail)}</td><td>${when(f.firstSeen)}</td></tr>`;
+    }
+    $('#findings-body').innerHTML = r.findings.length ? h + '</table>' : '<p class="muted">No findings match.</p>';
+  },
+  async systems() {
+    const r = await api('/api/v1/systems');
+    let h = `<table><tr><th>System</th><th>Critical</th><th>In register</th><th>Tagged in Dynatrace</th><th>Entities</th><th>RTO</th><th>Downtime budget</th></tr>`;
+    for (const s of r.systems) {
+      h += `<tr><td><b>${esc(s.name)}</b><div class="mono muted">${esc(s.id)}</div></td><td>${s.critical ? 'yes' : 'no'}</td><td>${s.inRegister ? 'yes' : 'no'}</td>
+        <td>${s.taggedInDynatrace ? 'yes' : 'no'}</td><td>${(s.entityIds||[]).length}</td><td>${s.rtoMinutes ? s.rtoMinutes + ' min' : '—'}</td><td>${s.downtimeBudgetMinutes ? s.downtimeBudgetMinutes + ' min' : 'default'}</td></tr>`;
+    }
+    $('#systems').innerHTML = h + '</table>';
+  },
+  async incidents() {
+    const r = await api('/api/v1/incidents');
+    if (!r.incidents.length) { $('#incidents').innerHTML = '<p class="muted">No incidents yet. They are opened by Dynatrace problem notifications on critical systems.</p>'; return; }
+    let h = `<table><tr><th>Incident</th><th>Title</th><th>Systems</th><th>State</th><th>Detected</th><th>Notification clock</th><th></th></tr>`;
+    for (const i of r.incidents) {
+      const c = i.clock;
+      const clock = i.state !== 'OPEN' && !c.overdue ? '<span class="muted">—</span>' : c.overdue ? `<span class="badge fail">overdue ${Math.round(-c.remainingMinutes)} min</span>` : `<span class="badge warn">${Math.round(c.remainingMinutes)} min left</span>`;
+      h += `<tr><td class="mono">${esc(i.id)}<div class="muted">${esc(i.displayId)}</div></td><td>${esc(i.title)}</td><td>${esc((i.systems||[]).join(', '))}</td>
+        <td>${badge(i.state === 'OPEN' ? 'open' : 'resolved')}</td><td>${when(i.detectedAt)}</td><td>${clock}</td><td><a href="#" data-r="${esc(i.id)}">draft report</a></td></tr>`;
+    }
+    $('#incidents').innerHTML = h + '</table><pre id="report" class="hidden"></pre>';
+    document.querySelectorAll('#incidents a[data-r]').forEach(a => a.onclick = async e => {
+      e.preventDefault(); const t = await api('/api/v1/incidents/' + a.dataset.r + '/report'); const p = $('#report'); p.textContent = t; p.classList.remove('hidden');
+    });
+  },
+  async runs() {
+    const [r, v] = await Promise.all([api('/api/v1/runs'), api('/api/v1/evidence/verify').catch(e => ({ error: e.message }))]);
+    let h = `<div class="grid"><div class="card"><div class="k">Evidence chain</div><div class="v">${v.error ? '?' : v.valid ? 'valid' : 'BROKEN'}</div>
+      <div class="s">${v.error ? esc(v.error) : v.recordsChecked + ' records checked'}</div></div></div>`;
+    h += `<table><tr><th>Run</th><th>Trigger</th><th>Started</th><th>Took</th><th>Status</th><th>Results</th><th>Sources</th></tr>`;
+    for (const x of r.runs) {
+      const took = ((new Date(x.finishedAt) - new Date(x.startedAt)) / 1000).toFixed(1) + ' s';
+      const src = Object.values(x.sources || {}).map(s => `<span class="badge ${s.ok ? 'pass' : s.unavailable ? 'not_assessable' : 'fail'}" title="${esc(s.error||'')}">${esc(s.name)}</span>`).join(' ');
+      const counts = Object.entries(x.counts || {}).map(([k, n]) => `${n} ${k.replace('_',' ')}`).join(', ');
+      h += `<tr><td class="mono">${esc(x.id)}</td><td>${esc(x.trigger)}</td><td>${when(x.startedAt)}</td><td>${took}</td><td>${badge(x.status === 'ok' ? 'pass' : 'fail')}</td><td>${esc(counts)}</td><td>${src}</td></tr>`;
+    }
+    $('#runs').innerHTML = h + '</table>';
+  },
+};
+load('overview');
+</script>
+</body>
+</html>

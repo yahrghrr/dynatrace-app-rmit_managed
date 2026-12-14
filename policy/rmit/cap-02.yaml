@@ -1,0 +1,9 @@
+id: RMIT-CAP-02
+title: Memory headroom on critical hosts
+domain: capacity
+domain_name: Technology Operations › Capacity management
+rmit_ref: "Capacity management: ¶ TBC by Compliance"
+severity: medium
+check: capacity.host_metric
+params: { metric: memory, warn_pct: 85, fail_pct: 95, timeframe: now-7d }
+push_to_dynatrace: event

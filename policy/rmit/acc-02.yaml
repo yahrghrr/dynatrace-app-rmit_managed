@@ -1,0 +1,11 @@
+id: RMIT-ACC-02
+title: Privileged Dynatrace groups kept small
+domain: access
+domain_name: Cyber Security › Privileged access
+rmit_ref: "Privileged access management: ¶ TBC by Compliance"
+severity: medium
+check: access.admin_group
+params:
+  max_members: 3
+  admin_groups: []      # extra non-cluster-admin groups to treat as privileged
+push_to_dynatrace: none

@@ -1,0 +1,9 @@
+id: RMIT-CAP-03
+title: Disk headroom on critical hosts
+domain: capacity
+domain_name: Technology Operations › Capacity management
+rmit_ref: "Capacity management: ¶ TBC by Compliance"
+severity: medium
+check: capacity.host_metric
+params: { metric: disk, warn_pct: 80, fail_pct: 90, timeframe: now-7d }
+push_to_dynatrace: event

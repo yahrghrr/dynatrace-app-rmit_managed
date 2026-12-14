@@ -1,0 +1,16 @@
+id: RMIT-AVAIL-01
+title: Unplanned downtime of critical systems within the annual limit
+description: >
+  Cumulative unplanned downtime per critical system over a rolling 12 months,
+  from Dynatrace AVAILABILITY problems. Planned maintenance windows are excluded.
+domain: availability
+domain_name: Technology Operations › Availability
+rmit_ref: "Availability of critical systems: ¶ TBC by Compliance"
+severity: critical
+check: availability.unplanned_downtime
+params:
+  window_days: 365
+  budget_minutes: 240      # default; per-system override in the register. TBC by Compliance
+  warn_pct: 75
+push_to_dynatrace: event
+raise_problem: true

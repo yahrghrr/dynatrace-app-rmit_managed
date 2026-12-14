@@ -1,0 +1,8 @@
+id: RMIT-ACC-01
+title: Leavers removed from Dynatrace
+domain: access
+domain_name: Cyber Security › Access control
+rmit_ref: "Access control & user access review: ¶ TBC by Compliance"
+severity: high
+check: access.leavers
+push_to_dynatrace: none

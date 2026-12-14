@@ -1,0 +1,11 @@
+id: RMIT-DR-02
+title: Critical systems run in at least two data centres
+domain: dr
+domain_name: Resilience › Data-centre resilience
+rmit_ref: "Data centre resilience: ¶ TBC by Compliance"
+severity: high
+check: dr.multi_datacentre
+params:
+  min_datacentres: 2
+  # tag_key defaults to dynatrace.datacentre_tag_key; falls back to network zone
+push_to_dynatrace: event

@@ -1,0 +1,67 @@
+# Template for a real Dynatrace Managed cluster. Secrets are referenced via
+# env: or file: (vault: is reserved for the Vault/CyberArk integration).
+listen: 127.0.0.1:8080                 # Caddy terminates TLS in front
+public_url: https://kawal.bank.internal
+data_dir: /var/lib/kawal
+
+schedule:
+  interval: 24h
+  run_on_start: true
+
+dynatrace:
+  rate_limit_per_minute: 40
+  ca_cert_file: /etc/kawal/tls/bank-root-ca.pem
+  critical_system_tag: rmit-critical    # tag marking critical systems
+  system_tag_key: system                # system:<id> tag links entities to the register
+  datacentre_tag_key: dc                # dc:<name> tag; falls back to network zone
+  clusters:
+    - name: dc1-managed
+      url: https://dynatrace.bank.internal
+      cluster_token: env:KAWAL_DT_CLUSTER_TOKEN   # Cluster API, read-only
+      environments:
+        - id: 00000000-0000-0000-0000-000000000000   # PROD environment ID
+          name: PROD
+          token: env:KAWAL_DT_PROD_TOKEN
+          # scopes: entities.read metrics.read problems.read events.read
+          #         securityProblems.read settings.read DataExport ReadConfig
+  export:
+    enabled: true
+    url: https://dynatrace.bank.internal
+    environment: 00000000-0000-0000-0000-000000000000
+    token: env:KAWAL_DT_INGEST_TOKEN    # metrics.ingest events.ingest only
+    metrics: true
+    events: true
+
+systems:                                 # until the CMDB connector (phase 2)
+  - { id: ibanking, name: Internet Banking, critical: true, rto_minutes: 240, downtime_budget_minutes: 240 }
+
+access:
+  leavers_file: /etc/kawal/leavers.txt   # one e-mail per line, exported from IAM
+
+policy_pack: /etc/kawal/policy/rmit
+eol_catalog: /etc/kawal/policy/eol/catalog.yaml
+
+evidence:
+  dir: /var/lib/kawal/evidence
+  signing_key_file: /var/lib/kawal/signing.key
+  node_name: kawal-01
+
+api:
+  metrics_public: false
+  tokens:
+    - name: activegate-scrape
+      token: env:KAWAL_TOKEN_SCRAPE
+      scopes: [metrics.read]
+    - name: internal-audit
+      token: env:KAWAL_TOKEN_AUDIT
+      scopes: [findings.read, evidence.read]
+    - name: compliance-team
+      token: env:KAWAL_TOKEN_COMPLIANCE
+      scopes: [findings.read, findings.write, evidence.read, runs.trigger]
+
+hooks:
+  token: env:KAWAL_WEBHOOK_TOKEN          # set the same bearer token in the Dynatrace Custom Integration
+
+incidents:
+  notify_within_minutes: 120              # TBC by Compliance against the current RMiT text
+  institution: Bank Name Berhad

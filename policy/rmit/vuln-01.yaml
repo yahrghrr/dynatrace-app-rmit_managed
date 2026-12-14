@@ -1,0 +1,12 @@
+id: RMIT-VULN-01
+title: Vulnerabilities on critical systems fixed within SLA
+description: Open, unmuted Dynatrace security problems compared with the remediation SLA per Davis risk level.
+domain: vuln
+domain_name: Cyber Security › Vulnerability management
+rmit_ref: "Vulnerability assessment & remediation: ¶ TBC by Compliance"
+severity: critical
+check: vuln.remediation_sla
+params:
+  sla_days: { critical: 14, high: 30, medium: 90, low: 180 }   # bank policy, TBC
+  warn_pct: 75
+push_to_dynatrace: event

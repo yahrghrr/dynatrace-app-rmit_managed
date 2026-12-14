@@ -1,0 +1,9 @@
+id: RMIT-GOV-01
+title: Critical-system register and Dynatrace tags agree
+description: The register (CMDB) is the source of truth; drift from Dynatrace tagging is a finding.
+domain: governance
+domain_name: Technology Risk Management › Critical-system register
+rmit_ref: "Technology risk management framework: ¶ TBC by Compliance"
+severity: medium
+check: governance.register_consistency
+push_to_dynatrace: none
