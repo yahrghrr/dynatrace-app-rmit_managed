@@ -1,0 +1,47 @@
+# Caddy in front of Kawal (docs/PROPOSAL.md §5.1). Kawal listens on 127.0.0.1:8080.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+# Human UI + Dynatrace webhooks (bearer tokens are checked by kawal)
+kawal.bank.internal {
+	tls /etc/kawal/tls/ui.crt /etc/kawal/tls/ui.key
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		-Server
+	}
+	request_body {
+		max_size 5MB
+	}
+	# Never let a client spoof the mTLS identity header on this site.
+	reverse_proxy 127.0.0.1:8080 {
+		header_up -X-Client-Cert-Subject
+	}
+	log {
+		output file /var/log/caddy/kawal-ui.json
+		format json
+	}
+}
+
+# Machine API: mutual TLS required (ActiveGate scrapes, automation)
+kawal-api.bank.internal:8443 {
+	tls /etc/kawal/tls/api.crt /etc/kawal/tls/api.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/kawal/tls/clients-ca.pem
+		}
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Client-Cert-Subject {tls_client_subject}
+	}
+	log {
+		output file /var/log/caddy/kawal-api.json
+		format json
+	}
+}

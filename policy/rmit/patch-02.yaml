@@ -1,0 +1,9 @@
+id: RMIT-PATCH-02
+title: OneAgent on critical hosts is current
+domain: patch_eol
+domain_name: Technology Operations › Patch and EOL management
+rmit_ref: "Patch & EOL management: ¶ TBC by Compliance"
+severity: low
+check: patch.oneagent_version
+params: { min_version: "1.295" }
+push_to_dynatrace: event

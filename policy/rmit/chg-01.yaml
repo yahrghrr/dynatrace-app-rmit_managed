@@ -1,0 +1,16 @@
+id: RMIT-CHG-01
+title: Every deployment to a critical system references an approved change
+description: >
+  Deployment events must carry a change ticket ID. Ticket approval is checked
+  against ITSM in phase 2; v1 checks presence and format only.
+domain: change
+domain_name: Technology Operations › Change management
+rmit_ref: "Change management: ¶ TBC by Compliance"
+severity: high
+check: change.ticket_reference
+params:
+  window_days: 30
+  event_types: [CUSTOM_DEPLOYMENT]
+  ticket_properties: [change.ticket, changeTicket, ticket]
+  ticket_pattern: "^(CHG|CR)[0-9]+$"
+push_to_dynatrace: event

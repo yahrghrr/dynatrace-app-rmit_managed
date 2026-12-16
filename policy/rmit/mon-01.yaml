@@ -1,0 +1,10 @@
+id: RMIT-MON-01
+title: Critical hosts fully monitored
+description: Every critical host has a reporting full-stack OneAgent (no silent agents).
+domain: monitoring
+domain_name: Monitoring coverage (supports all domains)
+rmit_ref: "Technology operations monitoring: ¶ TBC by Compliance"
+severity: high
+check: monitoring.coverage
+params: { required_mode: FULL_STACK }
+push_to_dynatrace: event

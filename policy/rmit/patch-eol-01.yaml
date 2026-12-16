@@ -1,0 +1,9 @@
+id: RMIT-PATCH-EOL-01
+title: No end-of-life software on critical systems
+domain: patch_eol
+domain_name: Technology Operations › Patch and EOL management
+rmit_ref: "Patch & EOL management: ¶ TBC by Compliance"
+severity: high
+check: patch.eol
+params: { warn_days_before: 180 }
+push_to_dynatrace: event

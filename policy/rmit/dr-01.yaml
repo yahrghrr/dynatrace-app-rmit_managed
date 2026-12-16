@@ -1,0 +1,12 @@
+id: RMIT-DR-01
+title: Recovery from real incidents within RTO
+description: Problem open-to-close time for critical systems compared with the system's RTO.
+domain: dr
+domain_name: Resilience › DR and recovery
+rmit_ref: "Recovery time objective for critical systems: ¶ TBC by Compliance"
+severity: high
+check: dr.recovery_time
+params:
+  window_days: 365
+  rto_minutes: 240         # default; per-system override in the register
+push_to_dynatrace: event

@@ -1,0 +1,65 @@
+# Kawal configuration for the local Dynatrace Managed simulator (cmd/dtsim).
+# Tokens below are the simulator's fixed demo tokens: never use literal
+# secrets like this against a real cluster (use env: or file: references).
+listen: 127.0.0.1:8080
+public_url: http://127.0.0.1:8080
+data_dir: ../data/sim
+
+schedule:
+  interval: 1h
+  run_on_start: true
+
+dynatrace:
+  rate_limit_per_minute: 0          # unlimited against the simulator; ~40 for a real cluster
+  critical_system_tag: rmit-critical
+  system_tag_key: system
+  datacentre_tag_key: dc
+  clusters:
+    - name: sim-managed
+      url: http://127.0.0.1:9443
+      cluster_token: dt0c01.SIMCLUSTER.kawal-cluster-read
+      environments:
+        - id: 3f1b6a0e-5c8d-4c1e-9b2a-7d0e4f6a1c22
+          name: PROD
+          token: dt0c01.SIMREAD.kawal-read-only
+  export:
+    enabled: true
+    url: http://127.0.0.1:9443
+    environment: 3f1b6a0e-5c8d-4c1e-9b2a-7d0e4f6a1c22
+    token: dt0c01.SIMINGEST.kawal-ingest-only
+    metrics: true
+    events: true
+
+# Critical-system register (stand-in for the CMDB connector in phase 2).
+systems:
+  - { id: ibanking, name: Internet Banking, critical: true, rto_minutes: 240, downtime_budget_minutes: 240, owner: Digital Channels }
+  - { id: core,     name: Core Banking,     critical: true, rto_minutes: 240, downtime_budget_minutes: 240, owner: Core Platforms }
+  - { id: payments, name: Payments Gateway, critical: true, rto_minutes: 120, downtime_budget_minutes: 240, owner: Payments }
+  - { id: mobile,   name: Mobile Banking,   critical: true, rto_minutes: 240, downtime_budget_minutes: 240, owner: Digital Channels }
+  - { id: cards,    name: Card Management,  critical: true, rto_minutes: 240, owner: Cards }
+
+access:
+  leavers: [former.staff@bank.example]   # stand-in for the IAM connector
+
+policy_pack: ../policy/rmit
+eol_catalog: ../policy/eol/catalog.yaml
+
+evidence:
+  node_name: kawal-sim
+
+api:
+  metrics_public: true
+  tokens:
+    - name: demo-admin
+      token: kawal-demo-token
+      scopes: [findings.read, findings.write, evidence.read, reports.create, runs.trigger, metrics.read]
+    - name: auditor
+      token: kawal-auditor-token
+      scopes: [findings.read, evidence.read]
+
+hooks:
+  token: sim-webhook-token
+
+incidents:
+  notify_within_minutes: 120   # regulator notification window: TBC by Compliance
+  institution: Demo Bank Berhad

@@ -1,0 +1,9 @@
+id: RMIT-CHG-02
+title: Change failure rate of critical systems
+domain: change
+domain_name: Technology Operations › Change management
+rmit_ref: "Change management: ¶ TBC by Compliance"
+severity: medium
+check: change.failure_rate
+params: { window_days: 30, problem_within_hours: 4, warn_pct: 15, fail_pct: 30 }
+push_to_dynatrace: event
